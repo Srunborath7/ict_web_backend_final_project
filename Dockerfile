@@ -1,5 +1,6 @@
-# Use PHP image with Debian Bullseye (better OpenSSL support)
-FROM php:8.2-fpm-bullseye
+
+# PHP 8.2 with Debian Bookworm
+FROM php:8.2-fpm-bookworm
 
 # Install system dependencies and PHP extensions
 RUN apt-get update && apt-get install -y \
@@ -10,11 +11,21 @@ RUN apt-get update && apt-get install -y \
     libxml2-dev \
     libssl-dev \
     libcurl4-openssl-dev \
+    libzip-dev \
     zip \
     unzip \
-    && docker-php-ext-install pdo pdo_mysql mbstring exif pcntl bcmath gd
+    && docker-php-ext-install \
+        pdo \
+        pdo_mysql \
+        mbstring \
+        exif \
+        pcntl \
+        bcmath \
+        gd \
+        zip \
+    && rm -rf /var/lib/apt/lists/*
 
-# Install MongoDB extension with SSL/TLS support
+# Install MongoDB PHP extension
 RUN pecl install mongodb \
     && echo "extension=mongodb.so" > /usr/local/etc/php/conf.d/mongodb.ini
 
@@ -27,11 +38,17 @@ WORKDIR /var/www/html
 # Copy project files
 COPY . .
 
-# Install PHP dependencies
-RUN composer install --no-dev --optimize-autoloader
+# Install Laravel dependencies
+RUN composer install \
+    --no-dev \
+    --optimize-autoloader \
+    --no-interaction
 
-# Expose port for Render
+# Laravel permissions
+RUN chmod -R 775 storage bootstrap/cache
+
+# Expose Render port
 EXPOSE 10000
 
-# Start Laravel server
-CMD php artisan serve --host=0.0.0.0 --port=10000
+# Start Laravel HTTP server
+CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=10000"]
